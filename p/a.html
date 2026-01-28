@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Aiden Pearce — Connection Interface (Full)</title>
+<style>
+  :root{--green:#00ff9f;--bg:#000;}
+  html,body{height:100%;margin:0;background:linear-gradient(#000,#001100 60%);color:var(--green);font-family:Consolas,monospace;overflow:hidden}
+  /* Matrix canvas */
+  #matrix{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:0.38}
+  /* container */
+  #container{position:relative;z-index:10;padding:28px;display:flex;flex-direction:column;align-items:center;gap:12px}
+  h1{margin:0;font-size:26px;text-align:center;text-shadow:0 0 12px rgba(0,255,159,0.18)}
+  /* image-button group */
+  .btnRow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .imgBtn{
+    width:150px;height:90px;object-fit:cover;border-radius:8px;border:2px solid var(--green);
+    box-shadow:0 0 18px rgba(0,255,159,0.12);cursor:pointer;transition:transform .16s,box-shadow .16s;
+  }
+  .imgBtn:hover{transform:scale(1.06);box-shadow:0 0 28px rgba(0,255,159,0.24)}
+  /* aiden portrait */
+  #portrait{width:260px;border-radius:8px;border:2px solid var(--green);box-shadow:0 0 20px rgba(0,255,159,0.08)}
+  /* lore box */
+  #loreBox{
+    width:88%;max-width:980px;background:rgba(0,0,0,0.56);border:1px solid rgba(0,255,159,0.14);
+    padding:18px;border-radius:8px;color:var(--green);line-height:1.5;white-space:pre-wrap;
+    opacity:0;transform:translateY(18px);transition:all .6s ease;
+  }
+  /* terminal */
+  #terminalWrap{width:88%;max-width:980px;display:flex;flex-direction:column;gap:8px;align-items:stretch}
+  #terminal{
+    background:rgba(0,10,0,0.6);border:1px solid rgba(0,255,159,0.08);padding:12px;height:200px;overflow:auto;border-radius:6px;font-size:13px
+  }
+  #cmdInput{
+    width:100%;box-sizing:border-box;padding:10px;background:#000;border:1px solid rgba(0,255,159,0.08);
+    color:var(--green);font-family:Consolas;border-radius:6px;
+  }
+  /* video window */
+  #videoWindow{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:640px;max-width:92vw;background:rgba(0,0,0,0.85);
+    border:2px solid var(--green);padding:10px;border-radius:10px;box-shadow:0 0 30px rgba(0,255,159,0.14);display:none;z-index:9999}
+  #videoWindow video{width:100%;height:auto;border-radius:6px;background:#000;display:block}
+  #closeVideo{margin-top:10px;width:100%;padding:10px;background:var(--green);color:#000;border:none;border-radius:6px;cursor:pointer}
+  /* small screens */
+  @media (max-width:700px){
+    #portrait{width:170px}
+    .imgBtn{width:120px;height:72px}
+    #videoWindow{width:92%}
+  }
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+
+<div id="container">
+  <h1>ctOS — Secure Link : Aiden Pearce</h1>
+
+  <!-- portrait (uses provided image 6.jpg) -->
+  <img id="portrait" src="6.jpg" alt="Aiden Pearce portrait">
+
+  <!-- image buttons (using the provided image as icon) -->
+  <div class="btnRow">
+    <!-- load lore -->
+    <img class="imgBtn" src="6.jpg" alt="Load Lore" title="Load Lore" onclick="loadLore()" />
+    <!-- play audio -->
+    <img class="imgBtn" src="6.jpg" alt="Play Audio Log" title="Play Audio Log" onclick="playAudio()" />
+    <!-- play looping video -->
+    <img class="imgBtn" src="6.jpg" alt="Play Video" title="Play Video" onclick="playVideo()" />
+  </div>
+
+  <!-- lore area -->
+  <div id="loreBox"></div>
+
+  <!-- terminal -->
+  <div id="terminalWrap">
+    <div id="terminal">ctOS Terminal v1.0\nType 'help' for commands.</div>
+    <input id="cmdInput" placeholder="Type command and press Enter — e.g. help" />
+  </div>
+</div>
+
+<!-- audio log (keeps previous online sample, you can replace with your audio file) -->
+<audio id="aidenAudio" preload="none">
+  <source src="https://files.catbox.moe/3vvru8.mp3" type="audio/mpeg">
+  <!-- fallback: user can replace with their own audio file -->
+</audio>
+
+<!-- video window using provided aden.mp4 -->
+<div id="videoWindow" aria-hidden="true">
+  <video id="aidenVideo" loop playsinline>
+    <source src="aden.mp4" type="video/mp4">
+    Your browser does not support the video tag.
+  </video>
+  <button id="closeVideo" onclick="closeVideo()">CLOSE VIDEO</button>
+</div>
+
+<script>
+/* ---------------- MATRIX RAIN ---------------- */
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; initDrops(); }
+addEventListener('resize', resize);
+let letters = '01<>/*ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('');
+let fontSize = 14;
+let drops = [];
+function initDrops(){
+  fontSize = Math.max(12, Math.round(innerWidth / 120)); // scale a bit
+  const cols = Math.floor(innerWidth / fontSize);
+  drops = new Array(cols).fill(0);
+}
+resize();
+function matrixTick(){
+  ctx.fillStyle = 'rgba(0,0,0,0.09)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = '#00ff9f';
+  ctx.font = fontSize + 'px monospace';
+  for (let i=0;i<drops.length;i++){
+    const ch = letters[Math.floor(Math.random()*letters.length)];
+    ctx.fillText(ch, i*fontSize, drops[i]*fontSize);
+    if (drops[i]*fontSize > canvas.height && Math.random()>0.975) drops[i]=0;
+    drops[i]++;
+  }
+}
+setInterval(matrixTick, 45);
+
+/* ---------------- LORE + IMAGE BUTTONS ---------------- */
+const loreBox = document.getElementById('loreBox');
+function loadLore(){
+  const text = [
+    "ACCESS: ctOS SECURE FEED...",
+    "PROFILE: AIDEN PEARCE — THE VIGILANTE",
+    "",
+    "Aiden Pearce is a grey-hat hacker who manipulates Chicago's ctOS network.",
+    "After a personal tragedy (the death of his niece), he became a shadow agent,",
+    "using surveillance, traffic systems, cameras, and data to pursue his version of justice.",
+    "",
+    "He does not seek fame. He seeks control over a system that let criminals hide.",
+    "In the grid: every camera is an eye, every signal a vulnerable pathway.",
+    "",
+    "END OF PROFILE."
+  ].join("\n");
+  loreBox.textContent = text;
+  loreBox.style.opacity = '1';
+  loreBox.style.transform = 'translateY(0px)';
+}
+
+/* ---------------- AUDIO ---------------- */
+const audio = document.getElementById('aidenAudio');
+function playAudio(){
+  // play audio (may require user gesture on some browsers)
+  audio.currentTime = 0;
+  audio.play().catch(()=>{ /* autoplay blocked - user must interact */ });
+}
+
+/* ---------------- VIDEO WINDOW ---------------- */
+const videoWindow = document.getElementById('videoWindow');
+const aidenVideo = document.getElementById('aidenVideo');
+function playVideo(){
+  videoWindow.style.display = 'block';
+  videoWindow.setAttribute('aria-hidden','false');
+  aidenVideo.currentTime = 0;
+  aidenVideo.play().catch(()=>{ /* autoplay may be blocked */ });
+}
+function closeVideo(){
+  aidenVideo.pause();
+  videoWindow.style.display = 'none';
+  videoWindow.setAttribute('aria-hidden','true');
+}
+
+/* ---------------- TERMINAL EMULATOR ---------------- */
+const terminal = document.getElementById('terminal');
+const cmdInput = document.getElementById('cmdInput');
+function writeLine(text){
+  // append line with safe escaping
+  const safe = String(text).replace(/</g,'&lt;');
+  terminal.innerHTML += safe + '\n';
+  terminal.scrollTop = terminal.scrollHeight;
+}
+writeLine("ctOS Terminal v1.0");
+writeLine("Type 'help' to list commands.");
+
+cmdInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    const raw = cmdInput.value.trim();
+    if (!raw) return;
+    const cmd = raw.toLowerCase();
+    writeLine('> ' + cmd);
+    handleCmd(cmd);
+    cmdInput.value = '';
+  }
+});
+
+const hackedPoints = [];
+function handleCmd(cmd){
+  if (cmd === 'help'){
+    writeLine("commands: help, scan, hack <node>, status, clear, play_video, play_audio, load_lore");
+  } else if (cmd === 'scan'){
+    writeLine("Scanning local ctOS nodes...\nnodes found: plaza, bridge, tower, docks");
+  } else if (cmd.startsWith('hack ')){
+    const parts = cmd.split(' ');
+    const target = parts[1];
+    attemptHack(target);
+  } else if (cmd === 'status'){
+    writeLine("ctOS: operational. Hacked nodes: " + (hackedPoints.length ? hackedPoints.join(', ') : 'none'));
+  } else if (cmd === 'clear'){
+    terminal.innerHTML = '';
+  } else if (cmd === 'play_video'){
+    playVideo();
+  } else if (cmd === 'play_audio'){
+    playAudio();
+  } else if (cmd === 'load_lore'){
+    loadLore();
+  } else {
+    writeLine("Unknown command: " + cmd);
+  }
+}
+
+/* ---------------- MAP HACK SIM (visual not needed here) ---------------- */
+function attemptHack(name){
+  const nodes = {plaza:'plaza',bridge:'bridge',tower:'tower',docks:'docks'};
+  if (!nodes[name]) {
+    writeLine("no such node: " + name);
+    return;
+  }
+  writeLine("attempting hack on " + name + "...");
+  setTimeout(()=> {
+    if (!hackedPoints.includes(name)) hackedPoints.push(name);
+    writeLine("hack successful: " + name);
+  }, 900);
+}
+
+/* ---------------- Accessibility: keyboard shortcuts ---------------- */
+document.addEventListener('keydown', (e)=>{
+  // press V to open video, L to load lore, A to play audio
+  if (e.key === 'v' || e.key === 'V') playVideo();
+  if (e.key === 'l' || e.key === 'L') loadLore();
+  if (e.key === 'a' || e.key === 'A') playAudio();
+});
+
+/* ---------------- Small cleanup on unload ---------------- */
+addEventListener('beforeunload', ()=>{ try{ aidenVideo.pause(); audio.pause(); }catch(e){} });
+</script>
+</body>
+</html>
